@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block head %}
+    <style>
+        #route-map {
+            height: 500px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .info-card {
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            height: 100%;
+        }
+        .traffic-low {
+            color: #28a745;
+        }
+        .traffic-moderate {
+            color: #ffc107;
+        }
+        .traffic-high {
+            color: #dc3545;
+        }
+        .hotel-card, .pump-card {
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .rating {
+            color: #ffc107;
+        }
+        .hotel-type {
+            font-size: 0.8rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #f0f0f0;
+        }
+        .luxury {
+            background: #ffd700;
+        }
+        .mid-range {
+            background: #add8e6;
+        }
+        .budget {
+            background: #90ee90;
+        }
+        .route-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .stat-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        .weather-icon {
+            font-size: 2rem;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4">Route from {{ origin }} to {{ destination }}</h2>
+        <p class="text-muted">Travel Date: {{ travel_date }}</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div id="route-map"></div>
+    </div>
+    <div class="col-md-4">
+        <div class="info-card card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-info-circle"></i> Route Summary</h5>
+                <div class="route-stats mb-3">
+                    <div class="stat-item">
+                        <div class="stat-value">{{ route_details.distance }} km</div>
+                        <small class="text-muted">Distance</small>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">{{ route_details.time_estimate }}</div>
+                        <small class="text-muted">Time</small>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">₹{{ route_details.total_cost }}</div>
+                        <small class="text-muted">Total Cost</small>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value {{ 'traffic-' + traffic_level }}">
+                            {% if traffic_level == "low" %}
+                                <i class="bi bi-check-circle"></i> Light
+                            {% elif traffic_level == "moderate" %}
+                                <i class="bi bi-exclamation-triangle"></i> Moderate
+                            {% else %}
+                                <i class="bi bi-x-circle"></i> Heavy
+                            {% endif %}
+                        </div>
+                        <small class="text-muted">Traffic</small>
+                    </div>
+                </div>
+                
+                {% if weather %}
+                <div class="weather-info p-3 bg-light rounded mb-3">
+                    <h6><i class="bi bi-cloud-sun"></i> Weather at Destination</h6>
+                    <div class="d-flex align-items-center">
+                        <div class="weather-icon me-3">
+                            {% if weather.condition == "Sunny" %}
+                                <i class="bi bi-sun"></i>
+                            {% elif weather.condition == "Partly Cloudy" %}
+                                <i class="bi bi-cloud-sun"></i>
+                            {% elif weather.condition == "Cloudy" %}
+                                <i class="bi bi-cloud"></i>
+                            {% else %}
+                                <i class="bi bi-cloud-rain"></i>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <strong>{{ weather.condition }}</strong><br>
+                            {{ weather.temperature }}°C
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="cost-breakdown">
+                    <h6>Cost Breakdown</h6>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Fuel Cost:</span>
+                            <span>₹{{ route_details.fuel_cost }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Toll Charges:</span>
+                            <span>₹{{ route_details.toll_cost }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between fw-bold">
+                            <span>Total Estimated Cost:</span>
+                            <span>₹{{ route_details.total_cost }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="info-card card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-building"></i> Hotels Along Route</h5>
+                {% if hotels %}
+                    {% for hotel in hotels %}
+                    <div class="hotel-card">
+                        <div class="d-flex justify-content-between">
+                            <h6>{{ hotel.name }}</h6>
+                            <span class="hotel-type {{ hotel.type }}">{{ hotel.type }}</span>
+                        </div>
+                        <div class="rating mb-2">
+                            {% for i in range(5) %}
+                                {% if i < hotel.rating|int %}
+                                    <i class="bi bi-star-fill"></i>
+                                {% else %}
+                                    <i class="bi bi-star"></i>
+                                {% endif %}
+                            {% endfor %}
+                            <small class="text-muted">({{ hotel.rating }})</small>
+                        </div>
+                        <p><i class="bi bi-geo-alt"></i> {{ hotel.location[0]|round(4) }}, {{ hotel.location[1]|round(4) }}</p>
+                        <p><i class="bi bi-cash-stack"></i> ₹{{ hotel.price }} per night</p>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No hotels found along this route.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="info-card card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-fuel-pump"></i> Petrol Pumps</h5>
+                {% if petrol_pumps %}
+                    {% for pump in petrol_pumps %}
+                    <div class="pump-card">
+                        <h6>{{ pump.name }}</h6>
+                        <p><i class="bi bi-geo-alt"></i> {{ pump.location[0]|round(4) }}, {{ pump.location[1]|round(4) }}</p>
+                        <p><i class="bi bi-tag"></i> {{ pump.brand }}</p>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No petrol pumps found along this route.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Initialize map with route
+    const map = L.map('route-map').setView([{{ (origin_coords[0] + destination_coords[0]) / 2 }}, {{ (origin_coords[1] + destination_coords[1]) / 2 }}], 7);
+    
+    // Add tile layer (using OpenStreetMap)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Add markers for origin and destination
+    const originMarker = L.marker([{{ origin_coords[0] }}, {{ origin_coords[1] }}]).addTo(map)
+        .bindPopup("<b>{{ origin }}</b><br>Starting point");
+    
+    const destinationMarker = L.marker([{{ destination_coords[0] }}, {{ destination_coords[1] }}]).addTo(map)
+        .bindPopup("<b>{{ destination }}</b><br>Destination");
+
+    // Add the route line
+    const routeLine = L.polyline({{ route_details.route_points|tojson }}, {
+        color: 'blue',
+        weight: 5,
+        opacity: 0.7,
+        dashArray: '10, 10'
+    }).addTo(map);
+
+    // Add markers for hotels
+    {% for hotel in hotels %}
+    L.marker([{{ hotel.location[0] }}, {{ hotel.location[1] }}], {
+        icon: L.divIcon({
+            html: '<i class="bi bi-building" style="color: purple; font-size: 1.5rem;"></i>',
+            className: 'custom-icon',
+            iconSize: [24, 24]
+        })
+    }).addTo(map).bindPopup("<b>{{ hotel.name }}</b><br>Rating: {{ hotel.rating }}");
+    {% endfor %}
+
+    // Add markers for petrol pumps
+    {% for pump in petrol_pumps %}
+    L.marker([{{ pump.location[0] }}, {{ pump.location[1] }}], {
+        icon: L.divIcon({
+            html: '<i class="bi bi-fuel-pump" style="color: green; font-size: 1.5rem;"></i>',
+            className: 'custom-icon',
+            iconSize: [24, 24]
+        })
+    }).addTo(map).bindPopup("<b>{{ pump.name }}</b>");
+    {% endfor %}
+
+    // Fit the map to show all markers
+    const featureGroup = L.featureGroup([originMarker, destinationMarker, routeLine]).addTo(map);
+    map.fitBounds(featureGroup.getBounds().pad(0.2));
+</script>
+{% endblock %}

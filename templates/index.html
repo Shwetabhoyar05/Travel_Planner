@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block head %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
+    <style>
+        #search-map {
+            height: 400px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .search-container {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .suggestion-box {
+            position: absolute;
+            z-index: 1000;
+            width: 100%;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="search-container">
+            <h2 class="text-center mb-4">Plan Your Journey</h2>
+            <form action="/plan" method="POST">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="origin" class="form-label">From</label>
+                        <input type="text" class="form-control" id="origin" name="origin" required 
+                               placeholder="Enter starting location" list="city-list">
+                        <div id="origin-suggestions" class="list-group suggestion-box"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="destination" class="form-label">To</label>
+                        <input type="text" class="form-control" id="destination" name="destination" required 
+                               placeholder="Enter destination" list="city-list">
+                        <div id="destination-suggestions" class="list-group suggestion-box"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="travel_date" class="form-label">Travel Date</label>
+                        <input type="date" class="form-control" id="travel_date" name="travel_date" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="vehicle_type" class="form-label">Vehicle Type</label>
+                        <select class="form-select" id="vehicle_type" name="vehicle_type">
+                            <option value="car">Car (15 kmpl)</option>
+                            <option value="bike">Bike (40 kmpl)</option>
+                            <option value="suv">SUV (12 kmpl)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 text-center">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-search"></i> Plan Route
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-8 mx-auto">
+        <div id="search-map"></div>
+    </div>
+</div>
+
+<datalist id="city-list">
+    {% for city in cities %}
+        <option value="{{ city }}">
+    {% endfor %}
+</datalist>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+<script>
+    // Initialize map centered on India
+    const map = L.map('search-map').setView([20.5937, 78.9629], 5);
+    
+    // Add tile layer (using OpenStreetMap)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Store cities data in JavaScript
+    const CITIES = {{ cities_js|tojson|safe }};
+
+    // Add markers for major cities - pure JavaScript version
+    for (const [city, data] of Object.entries(CITIES)) {
+        L.marker(data.coords).addTo(map)
+            .bindPopup(`<b>${city}</b><br>${data.state}`);
+    }
+
+    // Search functionality
+    const setupSearch = (inputId, suggestionsId) => {
+        document.getElementById(inputId).addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase();
+            if (query.length > 1) {
+                fetch(`/api/cities?q=${query}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        const suggestions = document.getElementById(suggestionsId);
+                        suggestions.innerHTML = '';
+                        suggestions.style.display = 'block';
+                        data.forEach(city => {
+                            const suggestion = document.createElement('a');
+                            suggestion.href = '#';
+                            suggestion.className = 'list-group-item list-group-item-action';
+                            suggestion.textContent = city;
+                            suggestion.addEventListener('click', function(e) {
+                                e.preventDefault();
+                                document.getElementById(inputId).value = city;
+                                suggestions.style.display = 'none';
+                                if (CITIES[city]) {
+                                    map.setView(CITIES[city].coords, 10);
+                                }
+                            });
+                            suggestions.appendChild(suggestion);
+                        });
+                    });
+            }
+        });
+    };
+
+    // Setup search for both origin and destination
+    setupSearch('origin', 'origin-suggestions');
+    setupSearch('destination', 'destination-suggestions');
+
+    // Set default travel date to tomorrow
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    document.getElementById('travel_date').valueAsDate = tomorrow;
+</script>
+{% endblock %}
+
+
+
